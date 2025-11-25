@@ -1,0 +1,11 @@
+**/target/
+.idea
+*.iml
+*.class
+*Test.java
+**/test/
+.env
+*.env
+*.pem
+sky-server/src/main/resources/application-*.yml
+sky-server/src/main/resources/application-*.properties
