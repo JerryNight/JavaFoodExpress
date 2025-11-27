@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Objects;
+
 /**
  * ClassName: ShopController
  * Description:
@@ -37,7 +39,7 @@ public class ShopController {
     @ApiOperation("获取店铺营业状态")
     public Result<Integer> getStatus(){
         Integer status = (Integer) redisTemplate.opsForValue().get(KEY);
-        log.info("设置店铺的营业状态为：{}",status == StatusConstant.ENABLE ? "营业中":"打样中");
+        log.info("设置店铺的营业状态为：{}", Objects.equals(status, StatusConstant.ENABLE) ? "营业中":"打样中");
         return Result.success(status);
     }
 }

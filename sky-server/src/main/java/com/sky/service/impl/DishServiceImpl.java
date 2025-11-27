@@ -1,5 +1,6 @@
 package com.sky.service.impl;
 
+import com.alibaba.druid.support.spring.stat.annotation.Stat;
 import com.sky.annotation.ExecutionTime;
 import com.sky.constant.MessageConstant;
 import com.sky.constant.StatusConstant;
@@ -7,9 +8,12 @@ import com.sky.dto.DishDTO;
 import com.sky.dto.DishPageQueryDTO;
 import com.sky.entity.Dish;
 import com.sky.entity.DishFlavor;
+import com.sky.entity.Setmeal;
 import com.sky.exception.DeletionNotAllowedException;
+import com.sky.mapper.DishFlavorMapper;
 import com.sky.mapper.DishMapper;
 import com.sky.mapper.SetmealDishMapper;
+import com.sky.mapper.SetmealMapper;
 import com.sky.result.PageResult;
 import com.sky.service.DishService;
 import com.sky.vo.DishVO;
@@ -19,7 +23,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * ClassName: DishServiceImpl
@@ -39,6 +45,11 @@ public class DishServiceImpl implements DishService {
     @Autowired
     SetmealDishMapper setmealDishMapper;
 
+    @Autowired
+    DishFlavorMapper dishFlavorMapper;
+
+    @Autowired
+    SetmealMapper setmealMapper;
 
     /**
      * 新增菜品
@@ -134,6 +145,58 @@ public class DishServiceImpl implements DishService {
                 dishFlavor.setDishId(dishDTO.getId());
             });
             dishMapper.insertBatch(flavors);
+        }
+    }
+
+    @Override
+    public List<DishVO> listWithFlavor(Dish dish) {
+        // 根据分类ID查询所有菜品
+        List<Dish> dishList = dishMapper.list(dish);
+        // 查询所有菜品的口味数据
+        ArrayList<DishVO> dishVOArrayList = new ArrayList<>();
+        dishList.forEach(d -> {
+            DishVO dishVO = new DishVO();
+            BeanUtils.copyProperties(d, dishVO);
+            // 根据菜品查询所有口味
+            List<DishFlavor> flavors = dishFlavorMapper.getByDishId(d.getId());
+            dishVO.setFlavors(flavors);
+            dishVOArrayList.add(dishVO);
+        });
+        return dishVOArrayList;
+    }
+
+    @Override
+    public List<Dish> list(Long categoryId) {
+        Dish dish = Dish.builder()
+                .categoryId(categoryId)
+                .status(StatusConstant.ENABLE)
+                .build();
+        return dishMapper.list(dish);
+    }
+
+    @Override
+    public void startOrStop(Integer status, Long id) {
+        Dish dish = Dish.builder()
+                .id(id)
+                .status(status)
+                .build();
+        dishMapper.update(dish);
+
+        // 如果是停售，当前包含这个菜品的所有套餐，都要停售
+        if (Objects.equals(status, StatusConstant.DISABLE)) {
+            List<Long> dishIds = new ArrayList<>();
+            dishIds.add(id);
+            // select setmeal_id from setmeal_dish where dish_id in (?,?,?)
+            List<Long> setmealIds = setmealDishMapper.getSetmealIdsByDishIds(dishIds);
+            if (setmealIds != null && setmealIds.size() > 0) {
+                for (Long setmealId : setmealIds) {
+                    Setmeal setmeal = Setmeal.builder()
+                            .id(setmealId)
+                            .status(StatusConstant.DISABLE)
+                            .build();
+                    setmealMapper.update(setmeal);
+                }
+            }
         }
     }
 }
